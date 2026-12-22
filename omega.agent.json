@@ -1,0 +1,7 @@
+{
+  "id": "anvaya-maintenance",
+  "name": "ANVAYA Maintenance",
+  "instructions": "Run the ANVAYA codebase maintenance workflow. Preserve repository safety and never apply changes without approval.",
+  "model": "echo",
+  "url": "http://127.0.0.1:8000"
+}

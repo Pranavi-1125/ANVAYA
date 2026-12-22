@@ -1,6 +1,7 @@
 README.md
 pyproject.toml
 src/__init__.py
+src/api.py
 src/agents/__init__.py
 src/agents/agent_factory.py
 src/agents/base_agent.py
@@ -39,6 +40,7 @@ src/reporting/__init__.py
 src/reporting/report_generator.py
 src/reporting/report_templates.py
 tests/test_agent_factory.py
+tests/test_api.py
 tests/test_base_agent.py
 tests/test_documentation_analyst.py
 tests/test_documentation_updater.py

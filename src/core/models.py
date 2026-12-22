@@ -25,6 +25,10 @@ class AgentResult:
     metadata: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
 
+    def __post_init__(self) -> None:
+        if isinstance(self.status, str):
+            self.status = AgentStatus(self.status)
+
     @classmethod
     def validate(cls, agent: str, payload: Any) -> "AgentResult":
         if not isinstance(payload, dict):

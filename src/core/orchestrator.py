@@ -3,8 +3,10 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
+from src.agents.agent_factory import AgentFactory
 from src.config.settings import Settings
 from src.core.execution_manager import ExecutionManager
 from src.core.models import AgentResult
@@ -26,6 +28,13 @@ class Orchestrator:
         self.workflow = default_workflow()
         self.workflow.validate_dependencies()
         self.agents = dict(agents or {})
+        if not self.agents:
+            self.agents = {
+                "Documentation Analyst": AgentFactory.create("documentation_analyst"),
+                "Documentation Updater": AgentFactory.create("documentation_updater"),
+                "Test Reliability Analyst": AgentFactory.create("test_reliability_analyst"),
+                "Fix and Verification Agent": AgentFactory.create("fix_verification_agent"),
+            }
         self.github = GitHubClient(self.settings.repository, self.settings.github_token)
         self.sonar = SonarClient(
             self.settings.sonar_host_url,
@@ -65,10 +74,17 @@ class Orchestrator:
         if resume:
             self.recovery.mark_recovery_attempt(execution_id)
         else:
-            self.state.create_execution(execution_id, {
-                "repository": self.settings.repository,
-                "backend": "omega" if self.omega.available() else "local",
-            })
+            if self.state.execution_summary(execution_id):
+                self.state.update_execution(
+                    execution_id,
+                    status="running",
+                    current_stage="repository_initialisation",
+                )
+            else:
+                self.state.create_execution(execution_id, {
+                    "repository": self.settings.repository,
+                    "backend": "omega" if self.omega.available() else "local",
+                })
 
         completed = set()
         if resume:
@@ -97,8 +113,12 @@ class Orchestrator:
                 elif task.name == "github_repository_inspection":
                     if self.settings.repository:
                         context["repository_inspection"] = self.github.inspect_or_clone("./workspace/repository")
+                        context["repository_path"] = context["repository_inspection"].get("path")
+                        context["repo_path"] = context["repository_inspection"].get("path")
                     else:
                         context["repository_inspection"] = {"status": "not_configured"}
+                        context["repository_path"] = str(Path(".").resolve())
+                        context["repo_path"] = str(Path(".").resolve())
                 elif task.name == "sonarqube_quality_analysis":
                     if self.settings.sonar_project_key:
                         sonar_result = {
@@ -120,7 +140,18 @@ class Orchestrator:
                     else:
                         started = time.monotonic()
                         try:
-                            payload = self._run_agent(agent, context)
+                            agent_context = dict(context)
+                            agent_context["repository_path"] = context.get("repository_path", str(Path(".").resolve()))
+                            agent_context["repo_path"] = agent_context["repository_path"]
+                            if task.name == "Documentation Updater":
+                                agent_context["mode"] = "APPLY" if self.settings.execution_approval else "DRY_RUN"
+                                agent_context["approved"] = self.settings.execution_approval
+                            if task.name == "Fix and Verification Agent":
+                                agent_context["approved"] = self.settings.execution_approval
+                                agent_context["allow_untrusted_execution"] = self.settings.execution_approval
+                            if task.name == "Test Reliability Analyst":
+                                agent_context["repeated_runs"] = int(agent_context.get("repeated_runs", 3))
+                            payload = self._run_agent(agent, agent_context)
                             result = AgentResult.validate(task.name, payload)
                             context["findings"] = context.get("findings", []) + result.findings
                             context["recommendations"] = context.get("recommendations", []) + result.recommendations
