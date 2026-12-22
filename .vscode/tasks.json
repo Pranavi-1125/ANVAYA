@@ -40,6 +40,102 @@
 				"$pytest"
 			],
 			"group": "test"
+		},
+		{
+			"label": "inspect-anvaya-git",
+			"type": "shell",
+			"command": "git --no-pager status --short --branch",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "create-integration-branch",
+			"type": "shell",
+			"command": "git switch -c integrate-orchestration",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "install-anvaya-final-part",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pip install -e .",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "full-anvaya-tests",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pytest -q",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$pytest"
+			],
+			"group": "test"
+		},
+		{
+			"label": "anvaya-e2e-demo",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' demo_e2e.py",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "audit-demo-side-effects",
+			"type": "shell",
+			"command": "git --no-pager status --short --branch",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "anvaya-e2e-safe",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' demo_e2e.py | Select-Object -Last 35",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "anvaya-e2e-safe-final",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' demo_e2e.py | Select-Object -Last 35",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "final-anvaya-suite",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pytest -q",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$pytest"
+			],
+			"group": "test"
+		},
+		{
+			"label": "final-anvaya-diff",
+			"type": "shell",
+			"command": "git --no-pager status --short --branch; git --no-pager diff --stat",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "check-owned-files",
+			"type": "shell",
+			"command": "git --no-pager diff --name-only -- src/agents src/core/agent_interfaces.py src/core/ai_provider.py",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": []
 		}
 	]
 }

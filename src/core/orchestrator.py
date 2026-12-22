@@ -14,6 +14,8 @@ from src.core.state_manager import StateManager
 from src.integrations.github_client import GitHubClient
 from src.integrations.omega_adapter import OmegaAdapter
 from src.integrations.sonar_client import SonarClient, SonarUnavailable
+from src.integrations.tirion_adapter import TirionAdapter
+from src.agents.agent_factory import AgentFactory
 from src.reporting.report_generator import ReportGenerator
 
 
@@ -26,6 +28,8 @@ class Orchestrator:
         self.workflow = default_workflow()
         self.workflow.validate_dependencies()
         self.agents = dict(agents or {})
+        if not self.agents:
+            self.agents = self._default_factory_agents()
         self.github = GitHubClient(self.settings.repository, self.settings.github_token)
         self.sonar = SonarClient(
             self.settings.sonar_host_url,
@@ -37,9 +41,22 @@ class Orchestrator:
             self.settings.omega_endpoint,
             self.settings.omega_api_key,
         )
+        self.tirion = TirionAdapter(
+            self.settings.tirion_enabled,
+            self.settings.tirion_executable,
+        )
         self.report_generator = ReportGenerator("./reports")
         self._cancelled = False
         self.logger = logging.getLogger("anvaya.orchestrator")
+
+    @staticmethod
+    def _default_factory_agents() -> dict[str, Callable]:
+        return {
+            "Documentation Analyst": AgentFactory.create("documentation_analyst"),
+            "Documentation Updater": AgentFactory.create("documentation_updater"),
+            "Test Reliability Analyst": AgentFactory.create("test_reliability_analyst"),
+            "Fix and Verification Agent": AgentFactory.create("fix_verification"),
+        }
 
     def register_agent(self, name: str, agent: Callable) -> None:
         if not callable(agent):
@@ -61,6 +78,11 @@ class Orchestrator:
             "execution_id": execution_id,
             "repository": self.settings.repository,
             "approval": self.settings.execution_approval,
+            "approved": self.settings.execution_approval,
+            "repository_path": context.get("repository_path", "./workspace/repository"),
+            "repeated_runs": int(context.get("repeated_runs", 3)),
+            "allow_untrusted_execution": bool(context.get("allow_untrusted_execution", False)),
+            "mode": "APPLY" if self.settings.execution_approval else "DRY_RUN",
         })
         if resume:
             self.recovery.mark_recovery_attempt(execution_id)
@@ -94,17 +116,47 @@ class Orchestrator:
                         context["repository_metadata"] = metadata
                     else:
                         context["repository_metadata"] = {"status": "not_configured"}
+                    if self.omega.available():
+                        try:
+                            context["omega_trace"] = await self.omega.execute(self.workflow, context)
+                        except Exception as exc:
+                            context["omega_trace"] = {
+                                "status": "unavailable",
+                                "message": str(exc),
+                            }
                 elif task.name == "github_repository_inspection":
                     if self.settings.repository:
                         context["repository_inspection"] = self.github.inspect_or_clone("./workspace/repository")
+                        context["repository_path"] = context["repository_inspection"]["path"]
                     else:
                         context["repository_inspection"] = {"status": "not_configured"}
+                        context["repository_path"] = str(context.get("repository_path", "."))
+                elif task.name == "tirion_patch_generation":
+                    tirion_status = self.tirion.status()
+                    context["tirion"] = tirion_status
+                    if tirion_status["status"] == "available":
+                        try:
+                            context["tirion_patch"] = self.tirion.generate_patch(
+                                context["repository_path"],
+                                "Generate reviewable patches for the aggregated ANVAYA findings.",
+                            )
+                        except Exception as exc:
+                            context["tirion_patch"] = {
+                                "status": "unavailable",
+                                "patches": [],
+                                "diff": "",
+                                "message": str(exc),
+                            }
+                    else:
+                        context["tirion_patch"] = {
+                            "status": "skipped",
+                            "patches": [],
+                            "diff": "",
+                            "message": tirion_status["message"],
+                        }
                 elif task.name == "sonarqube_quality_analysis":
                     if self.settings.sonar_project_key:
-                        sonar_result = {
-                            "quality_gate": self.sonar.quality_gate(),
-                            "issues": self.sonar.issues(),
-                        }
+                        sonar_result = self.sonar.snapshot()
                     else:
                         sonar_result = {"status": "unavailable", "message": "SonarQube project is not configured"}
                 elif task.name in ("result_collection", "report_generation"):
@@ -119,12 +171,45 @@ class Orchestrator:
                         )
                     else:
                         started = time.monotonic()
+                        attempts = 0
+                        last_error: Exception | None = None
+                        payload: dict[str, Any] | None = None
                         try:
-                            payload = self._run_agent(agent, context)
-                            result = AgentResult.validate(task.name, payload)
+                            while attempts <= self.settings.agent_retries:
+                                attempts += 1
+                                try:
+                                    payload = self._run_agent(agent, context)
+                                    result = AgentResult.validate(task.name, payload)
+                                    if result.status.value != "failed":
+                                        break
+                                    last_error = RuntimeError(result.error or f"Agent {task.name} returned failed")
+                                except Exception as exc:
+                                    last_error = exc
+                                    result = AgentResult(
+                                        agent=task.name,
+                                        status="failed",
+                                        error=str(exc),
+                                    )
+                                if attempts <= self.settings.agent_retries:
+                                    self.state.record_metric(
+                                        execution_id,
+                                        f"{task.name}.retry",
+                                        float(attempts),
+                                    )
+                            if result.status == "failed" and last_error is not None:
+                                self.logger.warning("Agent %s exhausted %s attempts: %s",
+                                                    task.name, attempts, last_error)
                             context["findings"] = context.get("findings", []) + result.findings
                             context["recommendations"] = context.get("recommendations", []) + result.recommendations
-                            context[f"{task.name}_result"] = payload
+                            context[f"{task.name}_result"] = payload or {
+                                "agent": result.agent,
+                                "status": result.status.value,
+                                "findings": result.findings,
+                                "recommendations": result.recommendations,
+                                "actions_taken": result.actions_taken,
+                                "metadata": result.metadata,
+                                "error": result.error,
+                            }
                         except Exception as exc:
                             self.logger.exception("Agent %s failed", task.name)
                             result = AgentResult(
@@ -171,8 +256,16 @@ class Orchestrator:
                 "completed_task": task.name,
             })
 
+        final_status = "cancelled" if self._cancelled else "completed"
+        gate_status = None
+        if isinstance(sonar_result, dict):
+            quality_gate = sonar_result.get("quality_gate")
+            if isinstance(quality_gate, dict):
+                gate_status = quality_gate.get("status")
+        if gate_status == "ERROR":
+            final_status = "quality_gate_failed"
         if not self._cancelled:
-            self.state.update_execution(execution_id, status="completed", current_stage="completed")
+            self.state.update_execution(execution_id, status=final_status, current_stage="completed")
         summary = self.state.execution_summary(execution_id)
         report = self.report_generator.generate(summary, sonar_result)
         self.state.checkpoint(execution_id, "report_generation", sorted(completed), {
@@ -180,6 +273,8 @@ class Orchestrator:
         })
         summary["report"] = report
         summary["sonar"] = sonar_result
+        summary["omega"] = context.get("omega_trace", {"status": "disabled"})
+        summary["tirion"] = context.get("tirion_patch", {"status": "disabled"})
         return summary
 
     def cancel(self) -> None:

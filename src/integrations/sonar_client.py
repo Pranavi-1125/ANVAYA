@@ -44,3 +44,16 @@ class SonarClient:
             "ps": "100",
         })
         return {"total": data.get("total", 0), "issues": data.get("issues", [])}
+
+    def snapshot(self) -> dict[str, Any]:
+        try:
+            gate = self.quality_gate()
+            issues = self.issues()
+            gate_status = gate.get("status")
+            return {
+                "status": "success" if gate_status in {"OK", "WARN", "ERROR"} else "unavailable",
+                "quality_gate": gate,
+                "issues": issues,
+            }
+        except SonarUnavailable as exc:
+            return {"status": "unavailable", "message": str(exc)}
