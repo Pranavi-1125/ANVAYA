@@ -12,3 +12,5 @@ Requires-Dist: pytest<9,>=8.2
 Provides-Extra: dev
 Requires-Dist: pytest-cov<7,>=5; extra == "dev"
 Requires-Dist: ruff<1,>=0.6; extra == "dev"
+Provides-Extra: test
+Requires-Dist: pytest<9,>=8.2; extra == "test"

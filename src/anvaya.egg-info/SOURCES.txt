@@ -1,6 +1,13 @@
 README.md
 pyproject.toml
 src/__init__.py
+src/agents/__init__.py
+src/agents/agent_factory.py
+src/agents/base_agent.py
+src/agents/documentation_analyst.py
+src/agents/documentation_updater.py
+src/agents/fix_verification_agent.py
+src/agents/test_reliability_analyst.py
 src/anvaya.egg-info/PKG-INFO
 src/anvaya.egg-info/SOURCES.txt
 src/anvaya.egg-info/dependency_links.txt
@@ -10,6 +17,8 @@ src/config/__init__.py
 src/config/logging_config.py
 src/config/settings.py
 src/core/__init__.py
+src/core/agent_interfaces.py
+src/core/ai_provider.py
 src/core/autonomous_runner.py
 src/core/execution_manager.py
 src/core/models.py
@@ -29,7 +38,12 @@ src/monitoring/metrics.py
 src/reporting/__init__.py
 src/reporting/report_generator.py
 src/reporting/report_templates.py
+tests/test_agent_factory.py
+tests/test_base_agent.py
+tests/test_documentation_analyst.py
+tests/test_documentation_updater.py
 tests/test_execution_manager.py
+tests/test_fix_verification_agent.py
 tests/test_github_client.py
 tests/test_models.py
 tests/test_orchestrator.py
@@ -39,3 +53,4 @@ tests/test_report_generator.py
 tests/test_scheduler.py
 tests/test_sonar_client.py
 tests/test_state_manager.py
+tests/test_test_reliability_analyst.py
