@@ -1,1 +1,1 @@
-"""ANVAYA application package."""
+"""ANVAYA package."""

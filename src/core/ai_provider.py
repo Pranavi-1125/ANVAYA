@@ -28,7 +28,7 @@ class OpenAICompatibleProvider:
         timeout_seconds: int = 60,
     ) -> None:
         load_dotenv()
-        self.api_key = api_key or os.getenv("ANVAYA_AI_API_KEY")
+        self.api_key = api_key if api_key is not None else os.getenv("ANVAYA_AI_API_KEY")
         self.base_url = (base_url or os.getenv("ANVAYA_AI_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
         self.model = model or os.getenv("ANVAYA_AI_MODEL", "gpt-4o-mini")
         self.timeout_seconds = timeout_seconds

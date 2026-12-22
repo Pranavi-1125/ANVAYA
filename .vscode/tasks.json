@@ -1,0 +1,45 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "install-and-test-anvaya",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pip install -e . && & 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pytest",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "install-anvaya",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pip install -e .",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "test-anvaya",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pytest",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$pytest"
+			],
+			"group": "test"
+		},
+		{
+			"label": "test-anvaya-final",
+			"type": "shell",
+			"command": "& 'e:\\ANVAYA\\.venv\\Scripts\\python.exe' -m pytest",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$pytest"
+			],
+			"group": "test"
+		}
+	]
+}
