@@ -4,6 +4,7 @@ GitPython<4,>=3.1
 PyGithub<3,>=2.3
 streamlit<2,>=1.36
 pytest<9,>=8.2
+omega-client<2,>=1.7
 
 [dev]
 pytest-cov<7,>=5

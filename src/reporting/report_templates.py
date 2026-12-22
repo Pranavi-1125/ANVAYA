@@ -38,4 +38,18 @@ def markdown_report(report: dict) -> str:
         for action in report["actions"]:
             lines.append(f"- {action}")
     lines.extend(["", "## SonarQube", f"```json\n{report['sonar']}\n```"])
+    lines.extend([
+        "",
+        "## Morning Report",
+        f"- Quality gate: **{report.get('quality_gate_status', 'UNAVAILABLE')}**",
+        f"- Omega: {report.get('omega', {}).get('status', 'disabled')}",
+        f"- Tirion: {report.get('tirion', {}).get('status', 'disabled')}",
+        f"- Outstanding human approvals: {len(report.get('outstanding_human_approvals', []))}",
+    ])
+    lines.extend(["", "## Skipped Operations"])
+    if not report.get("skipped_operations"):
+        lines.append("None.")
+    else:
+        for skipped in report["skipped_operations"]:
+            lines.append(f"- {skipped}")
     return "\n".join(lines) + "\n"

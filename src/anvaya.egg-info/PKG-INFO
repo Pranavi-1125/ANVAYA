@@ -9,6 +9,7 @@ Requires-Dist: GitPython<4,>=3.1
 Requires-Dist: PyGithub<3,>=2.3
 Requires-Dist: streamlit<2,>=1.36
 Requires-Dist: pytest<9,>=8.2
+Requires-Dist: omega-client<2,>=1.7
 Provides-Extra: dev
 Requires-Dist: pytest-cov<7,>=5; extra == "dev"
 Requires-Dist: ruff<1,>=0.6; extra == "dev"

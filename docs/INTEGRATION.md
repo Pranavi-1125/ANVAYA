@@ -1,17 +1,17 @@
 # Team A Integration Guide
 
-Team A-owned agent source files should not be modified by this subsystem.
+Team A-owned agent source and shared contract files must not be modified by orchestration integration.
 
 ## Registration
 
-After Team A creates an agent implementation, register it by its exact workflow name:
+The orchestrator uses `AgentFactory.create(...)`:
 
-- `Documentation Analyst`
-- `Documentation Updater`
-- `Test Reliability Analyst`
-- `Fix and Verification Agent`
+- `documentation_analyst`
+- `documentation_updater`
+- `test_reliability_analyst`
+- `fix_verification`
 
-Both `run(context)` and callable classes are supported. The orchestrator expects a dictionary result:
+The public result contract is:
 
 ```json
 {
@@ -20,16 +20,22 @@ Both `run(context)` and callable classes are supported. The orchestrator expects
   "findings": [],
   "recommendations": [],
   "actions_taken": [],
-  "metadata": {}
+  "metadata": {},
+  "error": null
 }
 ```
 
 ## Context
 
-The context contains `execution_id`, `repository`, `approval`, repository metadata, repository inspection,
-and previously collected findings/recommendations.
+ANVAYA passes `execution_id`, `repository_path`, `repository`, `approved`, `approval`, `mode`,
+`repeated_runs`, `allow_untrusted_execution`, accumulated `findings`, and accumulated `recommendations`.
+
+## Status Handling
+
+`success`, `warning`, `failed`, and `skipped` are preserved. Failed agents can be retried according to
+`ANVAYA_AGENT_RETRIES`, and the final execution continues with collected results instead of losing state.
 
 ## Approval
 
-The fix and verification agent can inspect findings and return proposed actions, but ANVAYA does not execute
-shell commands or Git writes unless `ANVAYA_EXECUTION_APPROVAL=true`.
+Documentation and fix agents receive `approved=false` by default. Human approval is explicitly required
+before an apply mode or fix execution is enabled.

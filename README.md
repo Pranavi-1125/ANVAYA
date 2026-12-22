@@ -1,6 +1,6 @@
 # ANVAYA
 
-ANVAYA is the infrastructure and orchestration subsystem for a codebase guardian.
+ANVAYA is an autonomous codebase guardian infrastructure that coordinates independently developed agents.
 
 ## Setup
 
@@ -8,56 +8,36 @@ ANVAYA is the infrastructure and orchestration subsystem for a codebase guardian
 python -m venv .venv
 .venv\Scripts\python -m pip install -e .
 copy .env.example .env
-pytest
-python main.py
+python -m pytest -q
+python demo_e2e.py
 streamlit run dashboard.py
 ```
 
-## Team A agent contract
+## Execution
 
-Register each agent through `Orchestrator.register_agent(name, implementation)`.
-An implementation may expose `run(context: dict) -> dict` or be a callable.
+The orchestrator discovers Team A agents through `src.agents.AgentFactory`. It executes repository inspection,
+documentation analysis, test reliability analysis, documentation proposals, Tirion patch generation,
+fix verification, SonarQube analysis, result collection and report generation.
 
-```python
-from src.core.orchestrator import Orchestrator
+## Agent Contract
 
-class DocumentationAgent:
-    def run(self, context):
-        return {
-            "agent": "Documentation Analyst",
-            "status": "success",
-            "findings": [],
-            "recommendations": [],
-            "actions_taken": [],
-            "metadata": {},
-        }
+Agents implement `run(context: dict) -> dict` and return `success`, `warning`, `failed`, or `skipped`.
+The infrastructure validates result shape and preserves findings, recommendations, actions, metadata and errors.
 
-orchestrator = Orchestrator()
-orchestrator.register_agent("Documentation Analyst", DocumentationAgent())
-```
+## External Integrations
 
-Supported statuses are `success`, `warning`, `failed`, and `skipped`.
-The orchestrator validates result shape and records findings/actions.
+- **Omega:** uses the official `omega-client` Python package against `ANVAYA_OMEGA_ENDPOINT` with a bearer token.
+  Set `ANVAYA_OMEGA_ENTRY_ID` when the deployment exposes multiple runnable entries.
+- **Tirion:** uses the official installed Tirion CLI boundary. The adapter does not substitute an OpenAI call.
+  Non-interactive patch automation remains explicitly limited until an official supported automation contract is verified.
+- **SonarQube Cloud:** consumes quality gate and issue APIs through environment variables. A failed quality gate
+  changes the execution final status to `quality_gate_failed`.
 
-## Approval and Git safety
+## Safety
 
-Set `ANVAYA_EXECUTION_APPROVAL=true` only after a human approves modifications.
-Git integration refuses dirty worktrees and never pushes directly to the default branch.
-No agent may use shell commands through this infrastructure; arbitrary AI-generated commands are not executed.
+Proposed changes default to `DRY_RUN`. `ANVAYA_EXECUTION_APPROVAL=true` is required for explicit application,
+and code modifications remain isolated from automatic shell-command execution.
 
-## Omega
+## Documentation
 
-The Omega package name `omega` resolves to symbolic temporal-logic software in some public package indexes, not a confirmed cloud orchestration SDK.
-ANVAYA therefore uses a local, provider-independent backend by default and defines `OmegaAdapter` as an explicit optional integration boundary.
-An actual Omega deployment must provide its confirmed official package/API and must be added in `OmegaAdapter.execute` only after SDK verification.
-Set `ANVAYA_OMEGA_ENABLED=true` only when the official SDK is installed and this boundary is implemented.
-
-## Configuration
-
-Copy `.env.example` to `.env`. GitHub and SonarQube credentials are optional; missing configuration is reported as unavailable rather than fabricated as success.
-
-## Persistence and recovery
-
-SQLite state is stored at `ANVAYA_DB_PATH`. Checkpoints are created after each workflow stage.
-Resume an incomplete execution by calling `await orchestrator.execute(execution_id, resume=True)`.
-Recovery skips agents already recorded as successful/warning/skipped and records the recovery attempt.
+- [Team A Integration](/docs/INTEGRATION.md)

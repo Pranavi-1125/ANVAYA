@@ -25,11 +25,26 @@ class ReportGenerator:
             for run in summary["agents"]
             if run["status"] == "failed"
         ]
+        skipped = [
+            {"agent": run["agent"], "reason": (run.get("result") or {}).get("metadata", {}).get("reason")}
+            for run in summary["agents"]
+            if run["status"] == "skipped"
+        ]
+        outstanding = [
+            recommendation
+            for recommendation in recommendations
+            if isinstance(recommendation, dict) and recommendation.get("approved") is False
+        ]
+        quality_gate = (sonar or {}).get("quality_gate", {})
+        gate_status = quality_gate.get("status", "UNAVAILABLE")
+        final_status = summary["status"]
+        if gate_status == "ERROR":
+            final_status = "quality_gate_failed"
         report = {
             "execution_id": summary["execution_id"],
             "started_at": summary["started_at"],
             "updated_at": summary["updated_at"],
-            "status": summary["status"],
+            "status": final_status,
             "current_stage": summary["current_stage"],
             "duration_seconds": max(0, (updated - started).total_seconds()),
             "repository": summary["metadata"].get("repository"),
@@ -38,6 +53,11 @@ class ReportGenerator:
             "recommendations": recommendations,
             "actions": summary["actions"],
             "failed_operations": failed,
+            "skipped_operations": skipped,
+            "outstanding_human_approvals": outstanding,
+            "quality_gate_status": gate_status,
+            "omega": summary.get("omega", {"status": "disabled"}),
+            "tirion": summary.get("tirion", {"status": "disabled"}),
             "sonar": sonar or {"status": "unavailable", "message": "SonarQube scan was not performed"},
             "generated_at": utcnow(),
             "report_type": "morning" if morning else "execution",

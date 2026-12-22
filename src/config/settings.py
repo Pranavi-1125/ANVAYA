@@ -20,6 +20,10 @@ class Settings:
     omega_enabled: bool = False
     omega_endpoint: str = ""
     omega_api_key: str = ""
+    omega_entry_id: str = ""
+    tirion_enabled: bool = False
+    tirion_executable: str = "tirion"
+    agent_retries: int = 2
 
     @classmethod
     def load(cls) -> "Settings":
@@ -38,4 +42,8 @@ class Settings:
             omega_enabled=os.getenv("ANVAYA_OMEGA_ENABLED", "false").lower() == "true",
             omega_endpoint=os.getenv("ANVAYA_OMEGA_ENDPOINT", ""),
             omega_api_key=os.getenv("ANVAYA_OMEGA_API_KEY", ""),
+            omega_entry_id=os.getenv("ANVAYA_OMEGA_ENTRY_ID", ""),
+            tirion_enabled=os.getenv("ANVAYA_TIRION_ENABLED", "false").lower() == "true",
+            tirion_executable=os.getenv("ANVAYA_TIRION_EXECUTABLE", "tirion"),
+            agent_retries=max(0, int(os.getenv("ANVAYA_AGENT_RETRIES", "2"))),
         )
